@@ -7,6 +7,8 @@ import {
   detachedMassCount,
   isPlaceholderMeasure,
   nameSaysApproximate,
+  normalizePostal,
+  ROSARIO_CP,
   parsePackSize,
   priceSpan,
   publishPrice,
@@ -23,7 +25,7 @@ import type { LocationOption, Product, SearchResult, StoreAdapter, StoreContext 
 
 // Clave pública del frontend de coto.com.ar (Constructor.io). Viaja en claro en el sitio. No es una credencial.
 const CONSTRUCTOR_KEY = process.env.COTO_CONSTRUCTOR_KEY || "key_r6xzz4IAoTWcipni";
-const DEFAULT_STORE = process.env.COTO_STORE_ID || "200";
+const ALTO_ROSARIO = "165";
 const ORIGIN = {
   Origin: "https://www.coto.com.ar",
   Referer: "https://www.coto.com.ar/",
@@ -50,9 +52,17 @@ function loadBranches(): CotoBranch[] {
   return [];
 }
 
-function padStore(storeId: string | undefined): string {
-  const digits = String(storeId || DEFAULT_STORE).replace(/\D/g, "") || DEFAULT_STORE;
-  return digits.padStart(3, "0");
+function padStore(storeId: string): string {
+  return storeId.trim().padStart(3, "0");
+}
+
+function pricingStore(ctx: StoreContext): string {
+  const override = ctx.storeId || process.env.COTO_STORE_ID;
+  if (override) {
+    if (!/^\d{1,4}$/.test(override.trim())) throw new Error("Usá un código numérico de sucursal de Coto.");
+    return padStore(override);
+  }
+  return normalizePostal(ctx.postalCode) === ROSARIO_CP ? ALTO_ROSARIO : "200";
 }
 
 function num(value: unknown): number | undefined {
@@ -66,12 +76,11 @@ export function mapCotoHit(hit: CotoHit, storeId: string): Product | null {
   const name = String(hit.value || data.sku_display_name || data.sku_description || "");
   if (!name) return null;
   const prices = Array.isArray(data.price) ? (data.price as Record<string, unknown>[]) : [];
-  const selected =
-    prices.find((price) => padStore(String(price.store || "")) === padStore(storeId)) ||
-    prices.find((price) => padStore(String(price.store || "")) === "200") ||
-    prices[0];
-  const shelf = num(selected?.listPrice) ?? num(data.product_list_price) ?? 0;
-  const list = num(data.product_list_price) ?? shelf;
+  const selected = prices.find((price) => price.store != null && padStore(String(price.store)) === padStore(storeId));
+  const shelf = num(selected?.listPrice);
+  // El precio general puede corresponder a otra sucursal.
+  if (shelf == null) return null;
+  const list = storeId === "200" ? num(data.product_list_price) ?? shelf : shelf;
   const availabilityRaw = data.store_availability;
   const availabilityKnown = Array.isArray(availabilityRaw);
   const availableIds = availabilityKnown ? availabilityRaw.map((id) => padStore(String(id))) : [];
@@ -218,10 +227,10 @@ export class CotoStore implements StoreAdapter {
   readonly loginRequiredToBuildCart = false;
   readonly loginRequiredToPay = true;
   readonly limitations =
-    "El catálogo sale de la búsqueda pública de Constructor.io que usa el sitio. El carrito de Coto y el checkout piden login en cotodigital: este servidor arma un carrito local y devuelve links a cada producto. La sucursal de precios por defecto es 200. Los nombres del directorio de sucursales no traen ese código numérico.";
+    "El catálogo sale de la búsqueda pública de Constructor.io que usa el sitio. El carrito de Coto y el checkout piden login en cotodigital: este servidor arma un carrito local y devuelve links a cada producto. CP 2000 usa Alto Rosario (165). Otros CP usan 200 salvo configuración explícita.";
 
   async search(query: string, ctx: StoreContext): Promise<SearchResult> {
-    const storeId = padStore(ctx.storeId);
+    const storeId = pricingStore(ctx);
     const limit = clamp(ctx.limit);
     const found = await searchWithFallback(query, limit, async (text, count) => {
       const page = new URL(`https://ac.cnstrc.com/search/${encodeURIComponent(text)}`);
@@ -246,6 +255,7 @@ export class CotoStore implements StoreAdapter {
       query,
       products,
       priceRange: priceSpan(products.map((product) => (product.outlier ? null : priceUnlessUnrelated(product)))),
+      postalCode: normalizePostal(ctx.postalCode),
       pricingStoreId: storeId,
       matchedVia: found.matchedVia,
       ...(found.fallbackQuery ? { fallbackQuery: found.fallbackQuery } : {}),
@@ -254,7 +264,7 @@ export class CotoStore implements StoreAdapter {
   }
 
   async getProduct(id: string, ctx: StoreContext): Promise<Product | null> {
-    const storeId = padStore(ctx.storeId);
+    const storeId = pricingStore(ctx);
     const trimmed = id.trim();
     const prodId = /^sku/i.test(trimmed) ? `prod${trimmed.slice(3)}` : trimmed;
     if (/^prod\d+$/i.test(prodId)) {
@@ -283,7 +293,7 @@ export class CotoStore implements StoreAdapter {
   }
 
   async listLocations(ctx: StoreContext): Promise<LocationOption[]> {
-    const storeId = padStore(ctx.storeId);
+    const storeId = pricingStore(ctx);
     const branches = loadBranches().map((branch) => ({
       id: slug(branch.name),
       name: branch.name,
@@ -295,9 +305,10 @@ export class CotoStore implements StoreAdapter {
     return [
       {
         id: storeId,
-        name: `Sucursal de precios ${storeId}`,
+        name: storeId === ALTO_ROSARIO ? "Alto Rosario (165)" : `Sucursal de precios ${storeId}`,
+        postalCode: normalizePostal(ctx.postalCode),
         kind: "pricing_store",
-        note: "Código que usa el catálogo para el precio. 200 es el default de Coto Digital. Pasalo en store_id.",
+        note: "Código que usa el catálogo para el precio. Para Rosario usá 165. Pasalo en store_id.",
       },
       ...branches,
     ];

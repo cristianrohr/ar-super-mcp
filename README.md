@@ -1,6 +1,6 @@
 # ar-super-mcp
 
-Servidores [MCP](https://modelcontextprotocol.io) para buscar y comparar precios de supermercados argentinos con venta online en CABA y el AMBA.
+Servidores [MCP](https://modelcontextprotocol.io) para buscar y comparar precios de supermercados argentinos con venta online en Argentina. La ubicación predeterminada es **Rosario, Santa Fe (CP 2000)**.
 
 Cada cadena es un servidor. Hay uno más, `compare`, que busca en todas y junta por código de barras.
 
@@ -27,13 +27,21 @@ No paga, no compra y no manda el pedido. El checkout arma un resumen y, si la pe
 ## Instalación
 
 ```bash
-git clone https://github.com/ignacio-mts/ar-super-mcp.git
+git clone https://github.com/cristianrohr/ar-super-mcp.git
 cd ar-super-mcp
 npm install
 npm run build
 ```
 
 El build deja los servidores en `<repo>/dist/`. `<repo>` es la carpeta donde clonaste el proyecto.
+
+## Probar en Rosario
+
+Ejecutá `npm run smoke -- leche` o llamá a `compare_products` con `{"query":"leche"}`. El comparador usa el CP configurado en el entorno o 2000. Podés pasar `postal_code` y `store_id` en la consulta.
+
+Si ya usabas este proyecto, revisá las variables de entorno y las preferencias guardadas por cadena con `list_locations`. Para cambiar una ubicación anterior, usá `set_location` con `{"postal_code":"2000"}` y en Coto agregá `"store_id":"165"`. Los carritos existentes se conservan. Para agregar productos de otra zona, vaciá primero el carrito.
+
+Las seis cadenas VTEX reciben el CP en la sesión. Para Rosario, si falta el identificador de región, el comparador informa el error de esa cadena y sigue con las demás. Una región asignada no garantiza stock ni entrega a domicilio. Confirmá la dirección y el importe final en la tienda.
 
 ## Cómo correr cada cadena (stdio)
 
@@ -60,7 +68,7 @@ En la configuración MCP del proyecto o del usuario:
     "coto": {
       "command": "node",
       "args": ["<repo>/dist/cli.js", "coto"],
-      "env": { "AR_SUPER_POSTAL_CODE": "1425" }
+      "env": { "AR_SUPER_POSTAL_CODE": "2000" }
     },
     "carrefour": {
       "command": "node",
@@ -127,7 +135,7 @@ Ejemplo abreviado de `search_products` con `query: "leche"`:
 {
   "store": "carrefour",
   "query": "leche",
-  "postalCode": "1425",
+  "postalCode": "2000",
   "priceRange": { "minPrice": 1890, "maxPrice": 4200 },
   "products": [
     {
@@ -156,11 +164,11 @@ Ninguna es obligatoria. No hay usuario ni contraseña.
 
 | Variable | Default | Para qué |
 | --- | --- | --- |
-| `AR_SUPER_POSTAL_CODE` | `1425` | CP de CABA para el precio |
+| `AR_SUPER_POSTAL_CODE` | `2000` | CP de Rosario para las consultas |
 | `AR_SUPER_DATA_DIR` | `~/.ar-super-mcp` | Carritos y el CP elegido. Archivos en modo `0600` |
 | `AR_SUPER_MIN_INTERVAL_MS` | `350` | Pausa mínima entre pedidos al mismo sitio |
 | `AR_SUPER_CACHE_TTL_MS` | `180000` | Cache de búsquedas GET |
-| `COTO_STORE_ID` | `200` | Sucursal de precios de Coto |
+| `COTO_STORE_ID` | automático | Fija una sucursal de Coto para todos los CP |
 | `COTO_CONSTRUCTOR_KEY` | la clave pública del sitio | Por si Coto rota la clave de Constructor.io |
 | `HOST` | `127.0.0.1` | Solo con `--http` |
 | `PORT` | ver abajo | Solo con `--http` |
@@ -203,10 +211,10 @@ El token de confirmación dura 30 minutos, se usa una vez y se invalida si cambi
 - Si una búsqueda genérica no trae nada, se reintenta sin acentos y, solo en algunos productos, en singular o plural. Si sigue vacía, se buscan marcas conocidas de esa categoría. `matchedVia` y `fallbackQuery` dicen qué búsqueda respondió.
 - Dos ofertas con el mismo EAN pero otra marca y otro nombre no se comparan como si fueran el mismo producto.
 - Si las cadenas no declaran la misma unidad, `comparableUnit` queda `null` y el grupo trae una alerta. No se inventa un largo de rollo.
-- Coto: el código de precios por defecto es `200`. El listado de sucursales trae nombre y dirección, no ese código.
+- Coto: el CP 2000 usa [Alto Rosario, sucursal 165](https://www.coto.com.ar/mapassucursales/sucursales/ListadoSucursales.aspx). Los demás CP conservan el código 200. Si no hay precio de la sucursal elegida se omite el producto.
 - Día responde en `diaonline.supermercadosdia.com.ar`.
 - ChangoMás online es Más Online (`masonline.com.ar`). `changomas.com.ar` no es el checkout.
-- Quedaron afuera Toledo, La Anónima, Cooperativa Obrera, Mercado Libre y Farmacity: no cubren CABA/AMBA con una API pública de supermercado, o no son supermercado.
+- Quedaron afuera Toledo, La Anónima, Cooperativa Obrera, Mercado Libre y Farmacity: ver los motivos en `list_chains`.
 - Hay cache y una pausa por sitio. Si una cadena responde 429 o 5xx, se reintenta una vez.
 
 ## Tests

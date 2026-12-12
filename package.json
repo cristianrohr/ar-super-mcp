@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Servidores MCP para comparar precios y armar carritos en supermercados online de Buenos Aires.",
+  "description": "Servidores MCP para comparar precios y armar carritos en supermercados online de Argentina con Rosario como ubicación predeterminada.",
   "type": "module",
   "engines": {
     "node": ">=20"

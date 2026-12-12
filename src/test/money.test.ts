@@ -141,7 +141,7 @@ describe("precios y unidades", () => {
       assert.equal(formatArs(2200), "$2.200");
       assert.equal(formatArs(1999.5), "$1.999,50");
       assert.equal(normalizePostal("C1425CBA"), "1425");
-      assert.equal(normalizePostal(undefined), "1425");
+      assert.equal(normalizePostal(undefined), "2000");
     } finally {
       if (previous === undefined) delete process.env.AR_SUPER_POSTAL_CODE;
       else process.env.AR_SUPER_POSTAL_CODE = previous;

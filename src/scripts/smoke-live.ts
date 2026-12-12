@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { BASKET_QUERIES } from "../harness/basket.js";
 import { repoRoot } from "../harness/paths.js";
 import { checkCompare, checkSearch, type Violation } from "../invariants/check.js";
-import { priceSpan } from "../core/money.js";
+import { normalizePostal, priceSpan } from "../core/money.js";
 import type { SearchResult } from "../core/types.js";
 import { groupOffers, priceInGroupRange } from "../stores/compare.js";
 import { allStores } from "../stores/registry.js";
@@ -27,7 +27,7 @@ for (const query of BASKET_QUERIES) {
   await Promise.all(
     stores.map(async (store) => {
       try {
-        const result = await store.search(query, { postalCode: "1425", limit: 8 });
+        const result = await store.search(query, { postalCode: normalizePostal(), limit: 8 });
         results.push(result);
         rows.push({ query, store: store.id, products: result.products.length, violations: checkSearch(result) });
       } catch (error) {

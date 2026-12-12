@@ -24,8 +24,8 @@ const VERSION = "0.1.0";
 const searchShape = {
   query: z.string().min(1).describe("Qué buscar, por ejemplo leche o yerba"),
   limit: z.number().int().min(1).max(24).optional().describe("Máximo de resultados. Default 8"),
-  postal_code: z.string().optional().describe("CP de CABA/AMBA. Default 1425 o AR_SUPER_POSTAL_CODE"),
-  store_id: z.string().optional().describe("Coto: código de sucursal de precios. Default 200"),
+  postal_code: z.string().optional().describe("CP argentino. Default 2000 (Rosario) o AR_SUPER_POSTAL_CODE"),
+  store_id: z.string().optional().describe("Coto: código de sucursal de precios. CP 2000 usa Alto Rosario (165)"),
   seller_id: z.string().optional().describe("VTEX: seller puntual, si ya lo conocés"),
   sort: z.enum(["relevance", "price_asc", "price_desc"]).optional(),
 };
@@ -60,10 +60,12 @@ function contextFor(store: StoreAdapter, args: {
   sort?: "relevance" | "price_asc" | "price_desc";
 }): StoreContext {
   const prefs = loadPrefs(store.id);
+  const postalCode = normalizePostal(args.postal_code || prefs.postalCode);
+  const sameArea = postalCode === normalizePostal(prefs.postalCode);
   return {
-    postalCode: args.postal_code || prefs.postalCode,
-    storeId: args.store_id || prefs.storeId,
-    sellerId: args.seller_id || prefs.sellerId,
+    postalCode,
+    storeId: args.store_id || (sameArea ? prefs.storeId : undefined),
+    sellerId: args.seller_id || (sameArea ? prefs.sellerId : undefined),
     limit: args.limit,
     sort: args.sort,
   };
@@ -255,7 +257,7 @@ export function createStoreServer(store: StoreAdapter): McpServer {
     "list_locations",
     {
       title: "Sucursales y código postal",
-      description: "Lista el CP activo y, si la cadena lo publica, sellers o sucursales. Default CABA 1425.",
+      description: "Lista el CP activo y, si la cadena lo publica, sellers o sucursales. Default Rosario 2000.",
       inputSchema: {
         postal_code: z.string().optional(),
         store_id: z.string().optional(),
@@ -284,12 +286,8 @@ export function createStoreServer(store: StoreAdapter): McpServer {
       },
     },
     async (args) => {
-      const current = loadPrefs(store.id);
-      const next = savePrefs(store.id, {
-        postalCode: args.postal_code ? normalizePostal(args.postal_code) : current.postalCode,
-        storeId: args.store_id || current.storeId,
-        sellerId: args.seller_id || current.sellerId,
-      });
+      const { postalCode, storeId, sellerId } = contextFor(store, args);
+      const next = savePrefs(store.id, { postalCode, storeId, sellerId });
       return ok({ store: store.id, location: next, postalCode: normalizePostal(next.postalCode) });
     },
   );
@@ -313,7 +311,13 @@ export function createStoreServer(store: StoreAdapter): McpServer {
           const ctx = contextFor(store, args);
           const product = await store.getProduct(args.product_id, ctx);
           if (!product) return fail(`No encontré ${args.product_id} en ${store.name}`);
-          const cart = applyContext(loadCart(store.id), ctx);
+          const cart = loadCart(store.id);
+          const storeId = product.pricingStoreId || ctx.storeId;
+          if (cart.items.length && (cart.postalCode !== ctx.postalCode ||
+              (store.id === "coto" && (cart.pricingStoreId || "200") !== storeId))) {
+            return fail("El carrito tiene productos de otra ubicación. Vaciá el carrito antes de cambiar de zona.");
+          }
+          applyContext(cart, { ...ctx, storeId });
           const quantity = args.quantity ?? 1;
           const existing = cart.items.find((item) => item.skuId === product.skuId);
           if (existing) existing.quantity += quantity;
@@ -496,7 +500,7 @@ export function createCompareServer(stores: StoreAdapter[]): McpServer {
         query: z.string().min(1),
         limit_per_store: z.number().int().min(1).max(10).optional(),
         postal_code: z.string().optional(),
-        store_id: z.string().optional().describe("Sucursal de precios de Coto. Default 200"),
+        store_id: z.string().optional().describe("Sucursal de precios de Coto. CP 2000 usa Alto Rosario (165)"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

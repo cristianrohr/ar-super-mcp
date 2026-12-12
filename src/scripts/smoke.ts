@@ -1,10 +1,11 @@
+import { normalizePostal } from "../core/money.js";
 import { allStores } from "../stores/registry.js";
 
 const query = process.argv[2] || "leche";
 const required = new Set(["coto", "changomas", "carrefour"]);
 
 async function main(): Promise<void> {
-  const postalCode = process.env.AR_SUPER_POSTAL_CODE || "1425";
+  const postalCode = normalizePostal();
   console.log(`Smoke "${query}" CP ${postalCode}`);
   let requiredFailures = 0;
   for (const store of allStores()) {

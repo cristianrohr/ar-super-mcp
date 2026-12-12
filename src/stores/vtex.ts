@@ -5,6 +5,7 @@ import {
   fromCents,
   nameSaysApproximate,
   normalizePostal,
+  ROSARIO_CP,
   normalizeShelfPrices,
   pesosFromMaybeCents,
   nameSaysPerKilo,
@@ -74,7 +75,8 @@ function specString(product: Record<string, unknown>, key: string): string | und
 }
 
 function decodeSegment(token: string): { channel?: string; regionId?: string } {
-  const part = token.split(".")[1];
+  // VTEX entrega JSON en base64 o un token con el payload en el segundo segmento.
+  const part = token.split(".")[1] || token;
   if (!part) return {};
   try {
     const json = Buffer.from(part, "base64url").toString("utf8");
@@ -482,7 +484,7 @@ export class VtexStore implements StoreAdapter {
   async search(query: string, ctx: StoreContext): Promise<SearchResult> {
     const postalCode = normalizePostal(ctx.postalCode);
     const limit = clampLimit(ctx.limit);
-    const segment = await this.segment(postalCode);
+    const segment = await this.locationSegment(postalCode);
     const found = await searchWithFallback(query, limit, (text, count) =>
       this.searchPath(text, count, ctx.sort, segment, ctx.sellerId),
     );
@@ -511,7 +513,7 @@ export class VtexStore implements StoreAdapter {
 
   async getProduct(id: string, ctx: StoreContext): Promise<Product | null> {
     const postalCode = normalizePostal(ctx.postalCode);
-    const segment = await this.segment(postalCode);
+    const segment = await this.locationSegment(postalCode);
     const trimmed = id.trim();
     const exact = (product: Product) => product.id === trimmed || product.skuId === trimmed || product.ean === trimmed;
     const eanLookup = /^\d{8,14}$/.test(trimmed);
@@ -594,7 +596,7 @@ export class VtexStore implements StoreAdapter {
 
   async quoteCart(cart: Cart): Promise<RemoteQuote> {
     const postalCode = normalizePostal(cart.postalCode);
-    const segment = await this.segment(postalCode);
+    const segment = await this.locationSegment(postalCode);
     const headers = segmentHeaders(segment);
     const messages: string[] = [];
     try {
@@ -706,6 +708,14 @@ export class VtexStore implements StoreAdapter {
     return data
       .map((row) => this.withAbsoluteUrl(mapVtexProduct(row as Record<string, unknown>, this.id, sellerId)))
       .filter((product): product is Product => product != null);
+  }
+
+  private async locationSegment(postalCode: string): Promise<Segment | null> {
+    const segment = await this.segment(postalCode);
+    if (!segment?.regionId && postalCode === ROSARIO_CP) {
+      throw new Error("No se pudo confirmar la región de Rosario (CP 2000). Se omitieron los precios generales.");
+    }
+    return segment;
   }
 
   private async segment(postalCode: string): Promise<Segment | null> {

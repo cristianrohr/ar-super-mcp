@@ -66,10 +66,12 @@ export function parseMoney(input: unknown): number | undefined {
   return Number.isFinite(value) ? value : undefined;
 }
 
+export const ROSARIO_CP = "2000";
+
 export function normalizePostal(input?: string): string {
-  const raw = (input || process.env.AR_SUPER_POSTAL_CODE || "1425").trim();
+  const raw = (input || process.env.AR_SUPER_POSTAL_CODE || ROSARIO_CP).trim();
   const match = raw.match(/\d{4}/);
-  return match ? match[0] : "1425";
+  return match ? match[0] : ROSARIO_CP;
 }
 
 /**
