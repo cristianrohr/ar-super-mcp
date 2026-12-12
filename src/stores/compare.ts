@@ -607,7 +607,7 @@ export async function compareSearch(
     priceRange,
     notes: [
       ...fallbackNotes,
-      "El emparejamiento es por EAN. Si un EAN aparece en alguna cadena y no entró en el top de otra, se busca por EAN y se muestra igual, con sin stock si no se puede comprar.",
+      "El emparejamiento es por EAN. Las búsquedas adicionales por código de barras son limitadas. La ausencia de una oferta no confirma falta de stock.",
       "El precio por kg, litro, metro o unidad se usa cuando todas las ofertas del grupo declaran la misma unidad. Si el nombre trae metros, rollos, g, kg, ml, l o cc y el catálogo no trae unidad, se parsea del nombre.",
       "Las promos de cantidad no se acumulan: el precio efectivo es el de la mejor promo sola. Los banners (Hasta N% off, Cyber Monday) y los descuentos de tarjeta no bajan ese precio.",
       "Si el precio de lista es mayor que el de venta y no hay otra promo que lo explique, se agrega una promo precio_rebajado.",
@@ -644,7 +644,7 @@ async function backfillByEan(
       );
       const missing = eans.filter((ean) => !have.has(ean));
       if (!missing.length) return;
-      for (const ean of missing) {
+      for (const ean of missing.slice(0, store.backfillLimit ?? missing.length)) {
         try {
           const product = await store.getProduct(ean, ctx);
           if (!product || normalizeEan(product.ean) !== ean) continue;

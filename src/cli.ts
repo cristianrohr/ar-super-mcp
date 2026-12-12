@@ -2,7 +2,7 @@
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createCompareServer, createStoreServer } from "./mcp/create-server.js";
 import { listenHttp } from "./mcp/http.js";
-import { allStores, getStore } from "./stores/registry.js";
+import { allStores, getStore, rosarioStores } from "./stores/registry.js";
 
 const DEFAULT_PORTS: Record<string, number> = {
   compare: 8780,
@@ -13,6 +13,8 @@ const DEFAULT_PORTS: Record<string, number> = {
   disco: 8785,
   vea: 8786,
   dia: 8787,
+  lagallega: 8788,
+  lareina: 8789,
 };
 
 function usage(): string {
@@ -43,7 +45,7 @@ async function main(): Promise<void> {
   const http = argv.includes("--http");
   const host = argValue(argv, "--host") || process.env.HOST || "127.0.0.1";
   const port = Number(argValue(argv, "--port") || process.env.PORT || DEFAULT_PORTS[id] || 8780);
-  const create = () => (id === "compare" ? createCompareServer(allStores()) : createStoreServer(getStore(id)));
+  const create = () => (id === "compare" ? createCompareServer(rosarioStores()) : createStoreServer(getStore(id)));
   if (!http) {
     const server = create();
     const transport = new StdioServerTransport();

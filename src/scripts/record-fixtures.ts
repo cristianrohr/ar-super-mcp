@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { basketCases, round13Cases, type RecordedCase } from "../harness/basket.js";
 import { fixturesDir } from "../harness/paths.js";
 import { recordSearch, writeFixture } from "../harness/tape.js";
-import { allStores } from "../stores/registry.js";
+import { nationalStores } from "../stores/registry.js";
 
-const stores = allStores();
+const stores = nationalStores();
 const byId = new Map(stores.map((store) => [store.id, store]));
 const cases = [...round13Cases(), ...basketCases(stores.map((store) => store.id))];
 

@@ -1,14 +1,14 @@
 import { normalizePostal } from "../core/money.js";
-import { allStores } from "../stores/registry.js";
+import { rosarioStores } from "../stores/registry.js";
 
 const query = process.argv[2] || "leche";
-const required = new Set(["coto", "changomas", "carrefour"]);
+const required = new Set(["coto", "carrefour", "jumbo", "lagallega", "lareina"]);
 
 async function main(): Promise<void> {
   const postalCode = normalizePostal();
   console.log(`Smoke "${query}" CP ${postalCode}`);
   let requiredFailures = 0;
-  for (const store of allStores()) {
+  for (const store of rosarioStores()) {
     const started = Date.now();
     try {
       const result = await store.search(query, { postalCode, limit: 3 });
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
     console.log(`Smoke incompleto: ${requiredFailures} cadena(s) obligatoria(s) fallaron`);
     process.exit(1);
   }
-  console.log("Smoke ok en Coto, ChangoMás y Carrefour");
+  console.log("Smoke ok en las cinco cadenas de Rosario");
 }
 
 main().catch((error: unknown) => {

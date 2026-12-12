@@ -2,7 +2,7 @@
 
 Servidores [MCP](https://modelcontextprotocol.io) para buscar y comparar precios de supermercados argentinos con venta online en Argentina. La ubicación predeterminada es **Rosario, Santa Fe (CP 2000)**.
 
-Cada cadena es un servidor. Hay uno más, `compare`, que busca en todas y junta por código de barras.
+Cada cadena es un servidor. Hay uno más, `compare`, que agrupa por código de barras los resultados de **Coto, Carrefour, Jumbo, La Gallega y La Reina**. Vea, Disco, Día y ChangoMás siguen disponibles por separado.
 
 | Id | Cadena |
 | --- | --- |
@@ -13,7 +13,9 @@ Cada cadena es un servidor. Hay uno más, `compare`, que busca en todas y junta 
 | `vea` | Vea |
 | `dia` | Día |
 | `changomas` | ChangoMás (Más Online) |
-| `compare` | Las siete, juntas |
+| `lagallega` | La Gallega |
+| `lareina` | La Reina |
+| `compare` | Las cinco cadenas seleccionadas para Rosario |
 
 ## Qué no hace
 
@@ -26,10 +28,10 @@ No paga, no compra y no manda el pedido. El checkout arma un resumen y, si la pe
 
 ## Instalación
 
+Descomprimí el ZIP y abrí una terminal en la carpeta que contiene `package.json`.
+
 ```bash
-git clone https://github.com/cristianrohr/ar-super-mcp.git
-cd ar-super-mcp
-npm install
+npm ci
 npm run build
 ```
 
@@ -55,6 +57,8 @@ node <repo>/dist/cli.js jumbo
 node <repo>/dist/cli.js vea
 node <repo>/dist/cli.js dia
 node <repo>/dist/cli.js changomas
+node <repo>/dist/cli.js lagallega
+node <repo>/dist/cli.js lareina
 node <repo>/dist/cli.js compare
 ```
 
@@ -93,6 +97,14 @@ En la configuración MCP del proyecto o del usuario:
     "changomas": {
       "command": "node",
       "args": ["<repo>/dist/cli.js", "changomas"]
+    },
+    "lagallega": {
+      "command": "node",
+      "args": ["<repo>/dist/cli.js", "lagallega"]
+    },
+    "lareina": {
+      "command": "node",
+      "args": ["<repo>/dist/cli.js", "lareina"]
     },
     "compare": {
       "command": "node",
@@ -189,6 +201,8 @@ Además de stdio, cada cadena puede escuchar HTTP (`Streamable HTTP`). El carrit
 | disco | `http://127.0.0.1:8785/mcp` |
 | vea | `http://127.0.0.1:8786/mcp` |
 | dia | `http://127.0.0.1:8787/mcp` |
+| lagallega | `http://127.0.0.1:8788/mcp` |
+| lareina | `http://127.0.0.1:8789/mcp` |
 
 ```bash
 node <repo>/dist/cli.js carrefour --http --port 8783
@@ -202,6 +216,12 @@ node <repo>/dist/cli.js carrefour --http --port 8783
 - En Coto el carrito del sitio pide login. Acá el carrito es local y la confirmación devuelve un link por producto.
 
 El token de confirmación dura 30 minutos, se usa una vez y se invalida si cambia el carrito.
+
+## Catálogos de Rosario
+
+La Gallega y La Reina usan sus páginas de búsqueda públicas para el CP 2000. El carrito queda en el servidor y devuelve enlaces a los productos. Verificá precio, stock y entrega en la tienda. Para recuperar una ficha usá el campo `id` del resultado. La Gallega acepta el EAN de un producto ya visto durante la sesión.
+
+El comparador agrupa las ofertas por EAN. Para limitar la demora, consulta hasta dos códigos adicionales por cadena nacional. Las dos tiendas locales participan con los productos de la búsqueda inicial. Si buscás leche, el servidor prueba “leche entera” cuando el orden alfabético devuelve solo otros productos.
 
 ## Limitaciones conocidas
 
@@ -231,7 +251,7 @@ npm run smoke:live
 
 `npm run fixtures:record` vuelve a bajar la canasta (pollo, azúcar, té, atún, manzana, papas, galletitas, yerba, leche, arroz, aceite, fideos, cerveza, agua, lavandina, jabón en polvo, queso, huevos, café, harina) en las siete cadenas, más los casos de la ronda 13. Necesitás salida a internet.
 
-`npm run smoke` busca "leche" (o el texto que le pases) en cada cadena. Sale con código 1 solo si fallan Coto, ChangoMás o Carrefour.
+`npm run smoke` busca "leche" (o el texto que le pases) en cada cadena. Sale con código 1 si falla alguna de las cinco tiendas de Rosario.
 
 `npm run smoke:live` busca la canasta en vivo, corre las invariantes y escribe `reports/smoke-live.md`. Sale con código 1 si alguna se rompe. No forma parte de `npm test`: es el control diario, no la suite offline.
 

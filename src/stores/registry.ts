@@ -1,3 +1,4 @@
+import { LocalStore } from "./local.js";
 import { createCotoStore } from "./coto.js";
 import type { StoreAdapter } from "../core/types.js";
 import { createVtexStore } from "./vtex.js";
@@ -5,7 +6,7 @@ import { createVtexStore } from "./vtex.js";
 const VTEX_NOTE =
   "Catálogo público de VTEX. La búsqueda usa intelligent-search: si trae priceRange, ese es el precio de góndola (el Price del seller a veces queda viejo). El ListPrice de Jumbo, Disco y Vea a veces viene ×100 y se normaliza. El stock del seller principal puede ser un tope (99999) y no el de una sucursal. Pagar exige login en el sitio; este servidor no lo hace.";
 
-export function allStores(): StoreAdapter[] {
+export function nationalStores(): StoreAdapter[] {
   return [
     createCotoStore(),
     createVtexStore({
@@ -53,6 +54,17 @@ export function allStores(): StoreAdapter[] {
   ];
 }
 
+export function rosarioStores(): StoreAdapter[] {
+  const stores = allStores().filter(store => ["coto", "carrefour", "jumbo", "lagallega", "lareina"].includes(store.id));
+  // Limitar pedidos secuenciales por tienda para que el cliente MCP no agote su tiempo de espera.
+  for (const store of stores) store.backfillLimit ??= 2;
+  return stores;
+}
+
+export function allStores(): StoreAdapter[] {
+  return [...nationalStores(), new LocalStore("lagallega"), new LocalStore("lareina")];
+}
+
 export function getStore(id: string): StoreAdapter {
   const store = allStores().find((entry) => entry.id === id);
   if (!store) {
@@ -62,6 +74,9 @@ export function getStore(id: string): StoreAdapter {
 }
 
 export const SKIPPED_CHAINS: Array<{ name: string; reason: string }> = [
+  ...["Vea", "Disco", "Día", "ChangoMás"].map(name => ({
+    name, reason: "Sin cobertura verificada para Rosario ciudad. Disponible como servidor individual.",
+  })),
   {
     name: "Toledo",
     reason:

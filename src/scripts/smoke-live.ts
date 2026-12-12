@@ -6,7 +6,7 @@ import { checkCompare, checkSearch, type Violation } from "../invariants/check.j
 import { normalizePostal, priceSpan } from "../core/money.js";
 import type { SearchResult } from "../core/types.js";
 import { groupOffers, priceInGroupRange } from "../stores/compare.js";
-import { allStores } from "../stores/registry.js";
+import { rosarioStores } from "../stores/registry.js";
 import { PoliteClient, useHttpClient } from "../core/http.js";
 
 useHttpClient(new PoliteClient({ minIntervalMs: 180, cacheTtlMs: 0, timeoutMs: 25_000 }));
@@ -19,7 +19,7 @@ interface Row {
   violations: Violation[];
 }
 
-const stores = allStores();
+const stores = rosarioStores();
 const rows: Row[] = [];
 
 for (const query of BASKET_QUERIES) {

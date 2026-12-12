@@ -17,7 +17,7 @@ import { formatArs, normalizePostal, round2 } from "../core/money.js";
 import type { Cart, CartItem, StoreAdapter, StoreContext } from "../core/types.js";
 import { lineTokens, resolveProductWithPeers, sameBrandLine } from "../core/specs.js";
 import { compareSearch } from "../stores/compare.js";
-import { SKIPPED_CHAINS, allStores } from "../stores/registry.js";
+import { SKIPPED_CHAINS, rosarioStores } from "../stores/registry.js";
 
 const VERSION = "0.1.0";
 
@@ -209,7 +209,7 @@ export function createStoreServer(store: StoreAdapter): McpServer {
         if (!product) return fail(`No encontré ${args.id} en ${store.name}`);
         const peers: Array<typeof product> = [];
         if (product.ean) {
-          for (const other of allStores()) {
+          for (const other of rosarioStores()) {
             if (other.id === store.id) continue;
             try {
               const peer = await other.getProduct(product.ean, ctx);
@@ -224,7 +224,7 @@ export function createStoreServer(store: StoreAdapter): McpServer {
           const token = lineTokens(product.name, product.brand)[0];
           if (token) {
             const linePeers: Array<typeof product> = [];
-            for (const other of allStores()) {
+            for (const other of rosarioStores()) {
               if (other.id === store.id) continue;
               try {
                 const found = await other.search(`${product.brand} ${token}`, { ...ctx, limit: 4 });

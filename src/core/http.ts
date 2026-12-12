@@ -47,10 +47,18 @@ export class PoliteClient {
   }
 
   async json<T>(url: string, init: RequestInit & { cacheable?: boolean } = {}): Promise<T> {
+    return this.request<T>(url, init, "json");
+  }
+
+  html(url: string): Promise<string> {
+    return this.request<string>(url, { headers: { Accept: "text/html" } }, "html");
+  }
+
+  private async request<T>(url: string, init: RequestInit & { cacheable?: boolean }, format: "html" | "json"): Promise<T> {
     const method = (init.method || "GET").toUpperCase();
     const headers = { ...DEFAULT_HEADERS, ...headersToRecord(init.headers) };
     const cacheable = init.cacheable !== false && method === "GET";
-    const cacheKey = `${method} ${url} cookie=${headers.Cookie || headers.cookie || ""}`;
+    const cacheKey = `${format} ${method} ${url} cookie=${headers.Cookie || headers.cookie || ""}`;
     if (cacheable) {
       const hit = this.cache.get(cacheKey);
       if (hit && hit.expires > Date.now()) return hit.body as T;
@@ -81,6 +89,7 @@ export class PoliteClient {
               url,
             );
           }
+          if (format === "html") return text;
           if (!text) return null;
           try {
             return JSON.parse(text) as unknown;

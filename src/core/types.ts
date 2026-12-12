@@ -224,5 +224,7 @@ export interface StoreAdapter {
   search(query: string, ctx: StoreContext): Promise<SearchResult>;
   getProduct(id: string, ctx: StoreContext): Promise<Product | null>;
   listLocations(ctx: StoreContext): Promise<LocationOption[]>;
+  /** Limita el completado automático cuando la tienda no admite búsquedas masivas por EAN. */
+  backfillLimit?: number;
   quoteCart?(cart: Cart): Promise<RemoteQuote>;
 }
